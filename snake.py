@@ -1,49 +1,49 @@
 import tkinter as tk
 from random import choice
 
+WIDTH, HEIGHT, SIZE = 20, 12, 20
+
 
 def play():
     window = tk.Tk()
     window.title("Змейка")
-    board = tk.Canvas(window, width=400, height=240, bg="#182024", highlightthickness=0)
+    board = tk.Canvas(window, width=WIDTH * SIZE, height=HEIGHT * SIZE,
+                      bg="#182024", highlightthickness=0)
     board.pack()
-    cells = {(x, y) for x in range(20) for y in range(12)}
-    snake = [(5, 5), (4, 5), (3, 5)]
-    arrows = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
-    direction = turn = arrows["Right"]
+
+    # Go back and forth across the rows, then return up the first column.
+    route = [(x, y) for y in range(HEIGHT)
+             for x in (range(1, WIDTH) if y % 2 == 0 else range(WIDTH - 1, 0, -1))]
+    route += [(0, y) for y in range(HEIGHT - 1, -1, -1)]
+    cells = set(route)
+    head = 2
+    snake = route[:3][::-1]
     food = choice(tuple(cells.difference(snake)))
 
-    def steer(event):
-        nonlocal turn
-        dx, dy = arrows.get(event.keysym, turn)
-        if (-dx, -dy) != direction:
-            turn = dx, dy
+    def draw_cell(cell, color):
+        x, y = (coordinate * SIZE for coordinate in cell)
+        board.create_rectangle(x, y, x + SIZE - 1, y + SIZE - 1, fill=color, width=0)
 
     def tick():
+        nonlocal head, food
         board.delete("all")
-        for x, y in [*snake, food]:
-            board.create_rectangle(x * 20, y * 20, x * 20 + 19, y * 20 + 19,
-                                   fill="#ff6b6b" if (x, y) == food else "#83e377", width=0)
-        window.after(130, move)
+        for cell in snake:
+            draw_cell(cell, "#83e377")
+        if food is None:
+            board.create_text(WIDTH * SIZE // 2, HEIGHT * SIZE // 2,
+                              text=f"Победа! Счёт: {len(snake) - 3}", fill="white",
+                              font=("TkDefaultFont", 22))
+            return
+        draw_cell(food, "#ff6b6b")
+        head = (head + 1) % len(route)
+        snake.insert(0, route[head])
+        if snake[0] == food:
+            free = cells.difference(snake)
+            food = choice(tuple(free)) if free else None
+        else:
+            snake.pop()
+        window.after(10, tick)
 
-    def move():
-        nonlocal direction, food
-        direction = turn
-        x, y = snake[0]
-        head = x + direction[0], y + direction[1]
-        grows = head == food
-        if head in cells and head not in (snake if grows else snake[:-1]):
-            if not grows:
-                snake.pop()
-            snake.insert(0, head)
-            if free := cells.difference(snake):
-                if grows:
-                    food = choice(tuple(free))
-                tick()
-                return
-        board.create_text(200, 120, text=f"Счёт: {len(snake) - 3}", fill="white", font=("TkDefaultFont", 22))
-
-    window.bind("<KeyPress>", steer)
     window.bind("<KeyPress-q>", lambda event: window.destroy())
     window.bind("<Escape>", lambda event: window.destroy())
     tick()
